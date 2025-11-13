@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect 4 - AI Powered Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .container {
+            text-align: center;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        .player-status {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+
+        .player-status.active {
+            background-color: #ff6b6b;
+            color: white;
+        }
+
+        .player-status.inactive {
+            background-color: #f0f0f0;
+            color: #999;
+        }
+
+        .ai-status.active {
+            background-color: #ffd93d;
+            color: #333;
+        }
+
+        .ai-status.inactive {
+            background-color: #f0f0f0;
+            color: #999;
+        }
+
+        .message {
+            height: 30px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(7, 60px);
+            grid-gap: 8px;
+            background: #1e90ff;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px auto;
+            width: fit-content;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            background-color: white;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0;
+            transition: transform 0.2s;
+            position: relative;
+            overflow: hidden;
+            border: 3px solid #0066cc;
+        }
+
+        .cell:hover {
+            transform: scale(1.05);
+        }
+
+        .disc {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .disc.red {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a6f);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .disc.yellow {
+            background: linear-gradient(135deg, #ffd93d, #ffb700);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .disc.winning {
+            animation: pulse 0.6s ease-in-out infinite;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.8), inset 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.1);
+            }
+        }
+
+        @keyframes drop {
+            from {
+                opacity: 0;
+                transform: translateY(-300px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .disc.dropping {
+            animation: drop 0.6s ease-in;
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1em;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .difficulty-selector {
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .difficulty-selector label {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .difficulty-selector select {
+            padding: 8px 12px;
+            border: 2px solid #667eea;
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        .stats {
+            margin-top: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .thinking {
+            display: none;
+            margin-top: 10px;
+            font-size: 0.9em;
+            color: #ffd93d;
+            font-style: italic;
+        }
+
+        .thinking.active {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Connect 4</h1>
+        
+        <div class="difficulty-selector">
+            <label for="difficulty">AI Difficulty:</label>
+            <select id="difficulty">
+                <option value="2">Easy (Depth 2)</option>
+                <option value="4">Medium (Depth 4)</option>
+                <option value="6" selected>Hard (Depth 6)</option>
+                <option value="8">Expert (Depth 8)</option>
+            </select>
+        </div>
+
+        <div class="game-info">
+            <div class="player-status active">🔴 You (Red)</div>
+            <div class="ai-status inactive">🟡 AI (Yellow)</div>
+        </div>
+
+        <div class="message" id="message">Your turn! Click a column to drop your piece.</div>
+        <div class="thinking" id="thinking">AI is thinking...</div>
+
+        <div class="board" id="board"></div>
+
+        <div class="controls">
+            <button id="restartBtn">🔄 Restart Game</button>
+            <button id="undoBtn">↶ Undo Move</button>
+        </div>
+
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <script>
+        // ============================================
+        // GAME CONSTANTS AND STATE
+        // ============================================
+        const ROWS = 6;
+        const COLS = 7;
+        const EMPTY = 0;
+        const PLAYER = 1;
+        const AI = 2;
+        const WIN_LENGTH = 4;
+
+        // Game state
+        let board = [];
+        let gameOver = false;
+        let playerTurn = true;
+        let moveHistory = [];
+        let aiDepth = 6;
+
+        // Performance tracking
+        let moveCount = 0;
+        let aiMoveTime = 0;
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        function initializeBoard() {
+            board = Array(ROWS).fill(null).map(() => Array(COLS).fill(EMPTY));
+            gameOver = false;
+            playerTurn = true;
+            moveHistory = [];
+            moveCount = 0;
+            aiMoveTime = 0;
+            updateUI();
+        }
+
+        function init() {
+            initializeBoard();
+            document.getElementById('difficulty').addEventListener('change', (e) => {
+                aiDepth = parseInt(e.target.value);
+            });
+            document.getElementById('restartBtn').addEventListener('click', () => {
+                initializeBoard();
+            });
+            document.getElementById('undoBtn').addEventListener('click', undoMove);
+            renderBoard();
+        }
+
+        // ============================================
+        // BOARD LOGIC
+        // ============================================
+
+        /**
+         * Get all valid column indices where a piece can be dropped
+         * @returns {Array<number>} Array of valid column indices
+         */
+        function getValidLocations() {
+            const validColumns = [];
+            for (let col = 0; col < COLS; col++) {
+                if (board[0][col] === EMPTY) {
+                    validColumns.push(col);
+                }
+            }
+            return validColumns;
+        }
+
+        /**
+         * Find the lowest empty row in a given column
+         * @param {number} col - Column index
+         * @returns {number|null} Row index or null if column is full
+         */
+        function getLowestEmptyRow(col) {
+            for (let row = ROWS - 1; row >= 0; row--) {
+                if (board[row][col] === EMPTY) {
+                    return row;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Drop a piece in a column
+         * @param {number} col - Column index
+         * @param {number} player - Player ID (PLAYER or AI)
+         * @returns {boolean} True if move was successful
+         */
+        function dropPiece(col, player) {
+            const row = getLowestEmptyRow(col);
+            if (row === null) return false;
+
+            board[row][col] = player;
+            moveHistory.push({ row, col, player });
+            moveCount++;
+            return true;
+        }
+
+        /**
+         * Undo the last move
+         */
+        function undoMove() {
+            if (moveHistory.length === 0 || gameOver) return;
+
+            const lastMove = moveHistory.pop();
+            board[lastMove.row][lastMove.col] = EMPTY;
+            moveCount--;
+            playerTurn = true;
+            gameOver = false;
+            updateUI();
+            renderBoard();
+        }
+
+        // ============================================
+        // WIN DETECTION
+        // ============================================
+
+        /**
+         * Check if a player has won
+         * @param {number} player - Player ID
+         * @returns {Array<Array<number>>|null} Array of winning positions or null
+         */
+        function checkWin(player) {
+            // Check all directions: horizontal, vertical, diagonal-right, diagonal-left
+            const directions = [
+                { dr: 0, dc: 1 },  // Horizontal
+                { dr: 1, dc: 0 },  // Vertical
+                { dr: 1, dc: 1 },  // Diagonal (down-right)
+                { dr: 1, dc: -1 }  // Diagonal (down-left)
+            ];
+
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    if (board[row][col] !== player) continue;
+
+                    for (const { dr, dc } of directions) {
+                        const positions = [[row, col]];
+
+                        // Check forward
+                        for (let i = 1; i < WIN_LENGTH; i++) {
+                            const nr = row + dr * i;
+                            const nc = col + dc * i;
+                            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+                            if (board[nr][nc] !== player) break;
+                            positions.push([nr, nc]);
+                        }
+
+                        // Check backward
+                        for (let i = 1; i < WIN_LENGTH; i++) {
+                            const nr = row - dr * i;
+                            const nc = col - dc * i;
+                            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) break;
+                            if (board[nr][nc] !== player) break;
+                            positions.push([nr, nc]);
+                        }
+
+                        if (positions.length >= WIN_LENGTH) {
+                            return positions.slice(0, WIN_LENGTH);
+                        }
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /**
+         * Check if the board is full (draw)
+         * @returns {boolean}
+         */
+        function isBoardFull() {
+            return getValidLocations().length === 0;
+        }
+
+        // ============================================
+        // HEURISTIC SCORING
+        // ============================================
+
+        /**
+         * Count consecutive pieces of a player in a given direction
+         * @param {number} row - Starting row
+         * @param {number} col - Starting column
+         * @param {number} dr - Row direction
+         * @param {number} dc - Column direction
+         * @param {number} player - Player ID
+         * @returns {number} Count of consecutive pieces
+         */
+        function countDirection(row, col, dr, dc, player) {
+            let count = 0;
+            let r = row + dr;
+            let c = col + dc;
+            while (r >= 0 && r < ROWS && c >= 0 && c < COLS && board[r][c] === player) {
+                count++;
+                r += dr;
+                c += dc;
+            }
+            return count;
+        }
+
+        /**
+         * Evaluate a single position for scoring
+         * @param {number} row - Row index
+         * @param {number} col - Column index
+         * @param {number} player - Player ID
+         * @returns {number} Score for this position
+         */
+        function evaluatePosition(row, col, player) {
+            if (board[row][col] !== EMPTY) return 0;
+
+            let score = 0;
+
+            // Directions: horizontal, vertical, diagonal-right, diagonal-left
+            const directions = [
+                { dr: 0, dc: 1 },
+                { dr: 1, dc: 0 },
+                { dr: 1, dc: 1 },
+                { dr: 1, dc: -1 }
+            ];
+
+            for (const { dr, dc } of directions) {
+                const forward = countDirection(row, col, dr, dc, player);
+                const backward = countDirection(row, col, -dr, -dc, player);
+                const consecutive = forward + backward + 1;
+
+                // Score based on consecutive pieces
+                if (consecutive >= 4) score += 100000;
+                else if (consecutive === 3) score += 500;
+                else if (consecutive === 2) score += 50;
+            }
+
+            return score;
+        }
+
+        /**
+         * Calculate heuristic score for the current board position
+         * Favor center columns and evaluate all positions
+         * @returns {number} Total board score
+         */
+        function scorePosition() {
+            let score = 0;
+
+            // Evaluate all board positions
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    // AI pieces score positively
+                    score += evaluatePosition(row, col, AI);
+
+                    // Opponent pieces score negatively
+                    score -= evaluatePosition(row, col, PLAYER);
+                }
+            }
+
+            // Center column preference (AI wants to control center)
+            for (let row = 0; row < ROWS; row++) {
+                if (board[row][3] === AI) score += 3;
+                if (board[row][2] === AI) score += 2;
+                if (board[row][4] === AI) score += 2;
+                if (board[row][1] === AI) score += 1;
+                if (board[row][5] === AI) score += 1;
+            }
+
+            return score;
+        }
+
+        // ============================================
+        // MINIMAX WITH ALPHA-BETA PRUNING
+        // ============================================
+
+        /**
+         * Minimax algorithm with alpha-beta pruning
+         * @param {number} depth - Current depth in search tree
+         * @param {number} alpha - Alpha value for pruning
+         * @param {number} beta - Beta value for pruning
+         * @param {boolean} isMaximizing - True if maximizing (AI turn), false if minimizing (player turn)
+         * @returns {number} Best score for current position
+         */
+        function minimax(depth, alpha, beta, isMaximizing) {
+            // Terminal state checks
+            const playerWin = checkWin(PLAYER);
+            const aiWin = checkWin(AI);
+
+            if (aiWin) return 100000 - depth;          // AI won
+            if (playerWin) return -100000 + depth;     // Player won
+            if (isBoardFull()) return 0;               // Draw
+            if (depth === 0) return scorePosition();   // Leaf node - evaluate heuristic
+
+            const validMoves = getValidLocations();
+
+            if (isMaximizing) {
+                // AI's turn - maximize score
+                let maxScore = -Infinity;
+
+                for (const col of validMoves) {
+                    dropPiece(col, AI);
+                    const score = minimax(depth - 1, alpha, beta, false);
+                    
+                    // Undo move
+                    const lastMove = moveHistory.pop();
+                    board[lastMove.row][lastMove.col] = EMPTY;
+
+                    maxScore = Math.max(maxScore, score);
+                    alpha = Math.max(alpha, score);
+
+                    if (beta <= alpha) break; // Beta cutoff
+                }
+
+                return maxScore;
+            } else {
+                // Player's turn - minimize score
+                let minScore = Infinity;
+
+                for (const col of validMoves) {
+                    dropPiece(col, PLAYER);
+                    const score = minimax(depth - 1, alpha, beta, true);
+
+                    // Undo move
+                    const lastMove = moveHistory.pop();
+                    board[lastMove.row][lastMove.col] = EMPTY;
+
+                    minScore = Math.min(minScore, score);
+                    beta = Math.min(beta, score);
+
+                    if (beta <= alpha) break; // Alpha cutoff
+                }
+
+                return minScore;
+            }
+        }
+
+        /**
+         * Find the best move for the AI using minimax
+         * @returns {number} Best column index
+         */
+        function bestMove() {
+            const validMoves = getValidLocations();
+
+            if (validMoves.length === 0) return -1;
+
+            let bestScore = -Infinity;
+            let bestCol = validMoves[0];
+
+            for (const col of validMoves) {
+                dropPiece(col, AI);
+                const score = minimax(aiDepth - 1, -Infinity, Infinity, false);
+
+                // Undo move
+                const row = moveHistory.pop();
+                board[row.row][row.col] = EMPTY;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestCol = col;
+                }
+            }
+
+            return bestCol;
+        }
+
+        // ============================================
+        // GAME FLOW
+        // ============================================
+
+        /**
+         * Handle player move when clicking a column
+         * @param {number} col - Column index
+         */
+        function handlePlayerMove(col) {
+            if (gameOver || !playerTurn) return;
+
+            if (!dropPiece(col, PLAYER)) {
+                alert('This column is full!');
+                return;
+            }
+
+            const winPos = checkWin(PLAYER);
+            if (winPos) {
+                gameOver = true;
+                updateUI();
+                renderBoard(winPos);
+                return;
+            }
+
+            if (isBoardFull()) {
+                gameOver = true;
+                updateUI();
+                renderBoard();
+                return;
+            }
+
+            playerTurn = false;
+            updateUI();
+            renderBoard();
+            setTimeout(playAIMove, 500);
+        }
+
+        /**
+         * Execute AI's turn
+         */
+        function playAIMove() {
+            const startTime = performance.now();
+            document.getElementById('thinking').classList.add('active');
+
+            // Use requestAnimationFrame to ensure UI updates
+            requestAnimationFrame(() => {
+                const col = bestMove();
+                const endTime = performance.now();
+                aiMoveTime = (endTime - startTime) / 1000;
+
+                if (col === -1) {
+                    gameOver = true;
+                    updateUI();
+                    renderBoard();
+                    document.getElementById('thinking').classList.remove('active');
+                    return;
+                }
+
+                dropPiece(col, AI);
+
+                const winPos = checkWin(AI);
+                if (winPos) {
+                    gameOver = true;
+                    updateUI();
+                    renderBoard(winPos);
+                    document.getElementById('thinking').classList.remove('active');
+                    return;
+                }
+
+                if (isBoardFull()) {
+                    gameOver = true;
+                    updateUI();
+                    renderBoard();
+                    document.getElementById('thinking').classList.remove('active');
+                    return;
+                }
+
+                playerTurn = true;
+                updateUI();
+                renderBoard();
+                document.getElementById('thinking').classList.remove('active');
+            });
+        }
+
+        // ============================================
+        // UI RENDERING
+        // ============================================
+
+        /**
+         * Render the game board
+         * @param {Array<Array<number>>|null} winPositions - Winning positions to highlight
+         */
+        function renderBoard(winPositions = null) {
+            const boardElement = document.getElementById('board');
+            boardElement.innerHTML = '';
+
+            const winSet = new Set();
+            if (winPositions) {
+                winPositions.forEach(([r, c]) => winSet.add(`${r},${c}`));
+            }
+
+            // Iterate rows first (top to bottom), then columns (left to right)
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.col = col;
+
+                    const piece = board[row][col];
+
+                    if (piece === PLAYER) {
+                        const disc = document.createElement('div');
+                        disc.className = 'disc red';
+                        if (winSet.has(`${row},${col}`)) {
+                            disc.classList.add('winning');
+                        }
+                        cell.appendChild(disc);
+                    } else if (piece === AI) {
+                        const disc = document.createElement('div');
+                        disc.className = 'disc yellow';
+                        if (winSet.has(`${row},${col}`)) {
+                            disc.classList.add('winning');
+                        }
+                        cell.appendChild(disc);
+                    }
+
+                    cell.addEventListener('click', (e) => {
+                        const col = parseInt(e.currentTarget.dataset.col);
+                        handlePlayerMove(col);
+                    });
+
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        /**
+         * Update UI status message and controls
+         */
+        function updateUI() {
+            const messageEl = document.getElementById('message');
+            const playerStatusEl = document.querySelector('.player-status');
+            const aiStatusEl = document.querySelector('.ai-status');
+            const difficultySelect = document.getElementById('difficulty');
+            const undoBtn = document.getElementById('undoBtn');
+
+            difficultySelect.disabled = !gameOver && moveCount > 0;
+            undoBtn.disabled = moveCount === 0;
+
+            if (gameOver) {
+                difficultySelect.disabled = false;
+                const playerWin = checkWin(PLAYER);
+                const aiWin = checkWin(AI);
+
+                if (playerWin) {
+                    messageEl.textContent = '🎉 You Won! Congratulations!';
+                } else if (aiWin) {
+                    messageEl.textContent = '🤖 AI Won! Better luck next time.';
+                } else {
+                    messageEl.textContent = '🤝 It\'s a Draw!';
+                }
+
+                playerStatusEl.classList.remove('active');
+                playerStatusEl.classList.add('inactive');
+                aiStatusEl.classList.remove('active');
+                aiStatusEl.classList.add('inactive');
+            } else {
+                if (playerTurn) {
+                    messageEl.textContent = 'Your turn! Click a column.';
+                    playerStatusEl.classList.add('active');
+                    playerStatusEl.classList.remove('inactive');
+                    aiStatusEl.classList.remove('active');
+                    aiStatusEl.classList.add('inactive');
+                } else {
+                    messageEl.textContent = 'AI is making its move...';
+                    playerStatusEl.classList.remove('active');
+                    playerStatusEl.classList.add('inactive');
+                    aiStatusEl.classList.add('active');
+                    aiStatusEl.classList.remove('inactive');
+                }
+            }
+
+            // Update stats
+            const statsEl = document.getElementById('stats');
+            if (moveCount > 0) {
+                statsEl.textContent = `Moves: ${moveCount} | Last AI Time: ${aiMoveTime.toFixed(3)}s | Depth: ${aiDepth}`;
+            }
+        }
+
+        // ============================================
+        // START GAME
+        // ============================================
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
